@@ -118,13 +118,14 @@ class MoneyReceiptIn(Record):
 class MalaEventIn(Record):
     branch_id: Id
     day: date
-    kind: Literal["discard", "count"]
+    kind: Literal["discard", "count", "start"]
     litres: Litres
     note: Note | None = None
 
 
 class HomeUseIn(Record):
     day: date
+    session: Session | None = None  # which milking it came from
     litres: PositiveLitres
     note: Note | None = None
 

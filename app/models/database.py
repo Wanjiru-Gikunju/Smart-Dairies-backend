@@ -261,7 +261,8 @@ class MoneyReceipt(Synced, Base):
 
 
 class MalaEvent(Synced, Base):
-    """Mala thrown away (``discard``) or a real count of the container (``count``)."""
+    """Mala thrown away (``discard``), a real end-of-day count (``count``), or
+    mala already in the container at the start of the day (``start``)."""
 
     __tablename__ = "mala_events"
     __table_args__ = (CheckConstraint("litres >= 0", name="ck_mala_event_litres"),)
@@ -278,6 +279,7 @@ class HomeUse(Synced, Base):
     __table_args__ = (CheckConstraint("litres > 0", name="ck_home_use_litres"),)
 
     day: Mapped[date] = mapped_column(Date, index=True)
+    session: Mapped[str | None] = mapped_column(String(10), nullable=True)  # morning / evening
     litres: Mapped[Decimal] = mapped_column(Litres)
     note: Mapped[str | None] = mapped_column(Text, nullable=True)
 

@@ -19,8 +19,11 @@ shortfall shows up later as missing mala when the container is counted.
 Mala stock: leftover milk becomes mala that is "setting". It is ready the
 next day if it was added to mala already there, or after 2 days if the
 container was empty. Mala moved in from another branch is ready at once.
-Sales take the oldest ready mala first. A real count resets the stock and
-the difference is recorded as a mala gap.
+Sales take the oldest ready mala first. A real count (taken at the end of
+the day, after sales and moves) resets the stock and the difference is
+recorded as a mala gap. "Mala already here" (``start``) sets the stock at the
+start of the day, before sales and moves, without a gap: it is how a branch's
+existing mala is entered when the app is first used.
 """
 from __future__ import annotations
 
@@ -65,6 +68,7 @@ class BranchDayResult:
     milk_sold: Decimal = ZERO
     milk_price: Decimal = ZERO
     mala_price: Decimal = ZERO
+    mala_start: Decimal | None = None  # "mala already here" at the start of the day
     mala_in: Decimal = ZERO
     mala_out: Decimal = ZERO
     mala_made: Decimal = ZERO
@@ -231,6 +235,16 @@ def branch_ledger(
         except ValueError as exc:
             r.warnings.append(str(exc))
 
+        events = mala_events.get(day, [])
+        starts = [e for e in events if e.kind == "start"]
+        if starts:
+            # Mala already in the container this morning: replaces the
+            # estimate, is ready to sell, and is not a gap.
+            r.mala_start = d(starts[-1].litres)
+            batches.clear()
+            if r.mala_start > 0:
+                batches.append(MalaBatch(r.mala_start, day))
+
         r.delivered = sum((d(x.litres) for x in deliveries.get(day, [])), ZERO)
         for t in transfers.get(day, []):
             incoming = t.to_branch_id == branch.id
@@ -273,7 +287,6 @@ def branch_ledger(
             if sold < r.mala_sold:
                 r.warnings.append("More mala was sold than was ready.")
 
-        events = mala_events.get(day, [])
         for event in (e for e in events if e.kind == "discard"):
             r.mala_discarded += d(event.litres)
             take(d(event.litres), None)

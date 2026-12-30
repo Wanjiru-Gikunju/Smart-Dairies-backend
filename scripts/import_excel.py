@@ -133,6 +133,7 @@ def import_all(root: Path, year: int, dry_run: bool, mark_paid: bool) -> int:
         farmers = {f.name.lower(): f for f in db.query(Farmer).filter(Farmer.deleted_at.is_(None))}
         imported_months = []
         latest_farmers: set[str] = set()
+        seen_farmers: set[str] = set()  # everyone in any imported month
         for month, folder in months:
             days = calendar.monthrange(year, month)[1]
             data, notes = collect_month(folder, days)
@@ -142,6 +143,7 @@ def import_all(root: Path, year: int, dry_run: bool, mark_paid: bool) -> int:
                 continue
             imported_months.append(month)
             latest_farmers = set(data)
+            seen_farmers |= {name.lower() for name in data}
             print(f"\n{label} ({folder.name})")
             for note in notes:
                 print(f"  note: {note}")
@@ -150,6 +152,9 @@ def import_all(root: Path, year: int, dry_run: bool, mark_paid: bool) -> int:
                 if farmer is None:
                     farmer = Farmer(id=fixed_id("farmer", name), name=name, sort_order=10 + len(farmers))
                     db.add(farmer)
+                    # Save the farmer before their milk: PostgreSQL checks the
+                    # link at once, and the rows below are merged separately.
+                    db.flush()
                     farmers[name.lower()] = farmer
                 if sheet.rate is None:
                     print(f"  {name}: no rate formula found in B37; month skipped")
@@ -203,9 +208,11 @@ def import_all(root: Path, year: int, dry_run: bool, mark_paid: bool) -> int:
                             paid_on=date(year, month, days),
                         )
                     )
-        # Farmers missing from the latest imported month have stopped supplying.
-        for farmer in farmers.values():
-            if not farmer.is_own_supply and latest_farmers and farmer.name not in latest_farmers:
+        # Farmers in the Excel files but missing from the latest imported month
+        # have stopped supplying. Farmers added in the app are left alone.
+        latest_lower = {name.lower() for name in latest_farmers}
+        for key, farmer in farmers.items():
+            if not farmer.is_own_supply and key in seen_farmers and key not in latest_lower:
                 farmer.active = False
                 print(f"\n{farmer.name} is not in the latest month, so is marked as no longer supplying.")
         if dry_run:

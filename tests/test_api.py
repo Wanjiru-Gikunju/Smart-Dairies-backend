@@ -174,3 +174,16 @@ def test_month_report_profit(client):
     assert out["worker"] == D("8000") and out["rent"] == D("5400")
     assert D(report["profit"]) == D("7000") - D("4000") - D("500") - D("300") - D("8000") - D("5400")
     assert D(report["family_money"]) == D("3000")  # not counted against profit
+
+
+def test_home_use_records_which_milking(client):
+    change = {
+        "table": "home_use",
+        "op": "upsert",
+        "id": "11111111-1111-4111-8111-111111111111",
+        "data": {"day": "2026-10-06", "session": "morning", "litres": "2", "note": "Grandfather"},
+    }
+    response = client.post("/api/v1/sync/push", json={"changes": [change]})
+    assert response.json()["results"][0]["status"] == "saved"
+    rows = client.get("/api/v1/sync/pull").json()["changes"]["home_use"]
+    assert rows[0]["session"] == "morning"

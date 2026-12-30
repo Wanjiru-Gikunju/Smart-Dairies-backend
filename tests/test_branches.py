@@ -149,3 +149,30 @@ def test_milk_moved_between_branches(db):
     db.commit()
     assert _ledger(db, KAHIGA, DAY).days[0].milk_sold == D("50")
     assert _ledger(db, SUBUKIA, DAY).days[0].milk_sold == D("20")
+
+
+def test_mala_already_here_is_the_starting_stock(db):
+    # Margaret's test: 10 L already at Kahiga, 1 L sold, 10 L moved in from
+    # Subukia in the evening. All of it adds up: 19 L, and no gap.
+    db.add(MalaEvent(branch_id=KAHIGA, day=DAY, kind="start", litres=D("10")))
+    db.add(BranchDay(branch_id=KAHIGA, day=DAY, milk_leftover=D("0"), mala_sold=D("1")))
+    db.add(Transfer(day=DAY, from_branch_id=SUBUKIA, to_branch_id=KAHIGA, product="mala", litres=D("10")))
+    db.commit()
+
+    r = _ledger(db, KAHIGA, DAY).days[0]
+    assert r.mala_start == D("10")
+    assert r.mala_ready == D("19")
+    assert r.mala_count_difference is None
+    assert not any("More mala" in w for w in r.warnings)
+
+
+def test_mala_already_here_replaces_the_estimate_later_on(db):
+    db.add(Transfer(day=DAY, from_branch_id=SUBUKIA, to_branch_id=KAHIGA, product="mala", litres=D("4")))
+    next_day = date(2026, 10, 7)
+    db.add(MalaEvent(branch_id=KAHIGA, day=next_day, kind="start", litres=D("6")))
+    db.commit()
+
+    days = _ledger(db, KAHIGA, DAY, next_day).days
+    assert days[0].mala_ready == D("4")
+    assert days[1].mala_ready == D("6") and days[1].mala_count_difference is None
+
