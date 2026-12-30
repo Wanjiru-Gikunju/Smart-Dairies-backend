@@ -1,8 +1,7 @@
 # Smart Dairies Backend
 
 FastAPI + PostgreSQL backend for the Smart Dairies mobile app: milk collection,
-farmer pay, branch sales, mala, money in and out, profit and gap checks. It
-follows the Lishe Poa backend layout. The full design is in the
+farmer pay, branch sales, mala, money in and out, profit and gap checks. The full design is in the
 "Smart Dairies app design" doc.
 
 ## Layout
